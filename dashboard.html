@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html>
+<head>
+
+<title>AI Honeypot IDS Dashboard</title>
+
+<script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+
+<style>
+
+body{
+background:linear-gradient(to right,#0f172a,#1e293b);
+color:#e2e8f0;
+font-family:Segoe UI;
+margin:0;
+}
+
+h1{
+text-align:center;
+padding:20px;
+font-size:30px;
+}
+
+.grid{
+display:flex;
+flex-wrap:wrap;
+justify-content:center;
+}
+
+.card{
+background:#1e293b;
+padding:20px;
+margin:15px;
+border-radius:12px;
+width:220px;
+text-align:center;
+box-shadow:0 0 15px rgba(0,0,0,0.5);
+}
+
+.value{
+font-size:30px;
+font-weight:bold;
+margin-top:10px;
+}
+
+.total{color:#f43f5e}
+.ssh{color:#38bdf8}
+.http{color:#f97316}
+.rdp{color:#22c55e}
+
+.section{
+margin:30px;
+padding:20px;
+background:#0f172a;
+border-radius:10px;
+}
+
+.ml-box{
+background:#1e293b;
+padding:20px;
+border-radius:10px;
+}
+
+.metrics-grid{
+display:grid;
+grid-template-columns:repeat(auto-fit,minmax(200px,1fr));
+gap:15px;
+margin-top:10px;
+}
+
+.metric-card{
+background:#0f172a;
+padding:15px;
+border-radius:8px;
+text-align:center;
+}
+
+.metric-title{
+font-size:14px;
+color:#94a3b8;
+}
+
+.metric-value{
+font-size:22px;
+font-weight:bold;
+margin-top:5px;
+}
+
+.confusion{
+margin-top:20px;
+display:grid;
+grid-template-columns:repeat(2,1fr);
+gap:10px;
+}
+
+.conf-box{
+padding:15px;
+border-radius:8px;
+text-align:center;
+font-weight:bold;
+}
+
+.tp{background:#14532d}
+.tn{background:#1e3a8a}
+.fp{background:#7c2d12}
+.fn{background:#7f1d1d}
+
+/* 🔥 ALERT STYLES */
+.alert-box{
+background:#1e293b;
+padding:10px;
+margin:8px 0;
+border-radius:8px;
+font-size:14px;
+}
+
+.high{color:#f43f5e}
+.medium{color:#f97316}
+.low{color:#22c55e}
+
+table{
+width:100%;
+border-collapse:collapse;
+font-size:12px;
+}
+
+th,td{
+padding:8px;
+border:1px solid #334155;
+}
+
+th{
+background:#1e293b;
+}
+
+tbody tr:nth-child(even){
+background:#1a2435;
+}
+
+.table-container{
+max-height:350px;
+overflow-y:auto;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<h1>AI-Based Honeypot Intrusion Detection Dashboard</h1>
+
+<!-- STAT CARDS -->
+<div class="grid">
+
+<div class="card">
+Total Attacks
+<div class="value total">{{ total_attacks }}</div>
+</div>
+
+<div class="card">
+SSH
+<div class="value ssh">{{ ssh_attacks }}</div>
+</div>
+
+<div class="card">
+HTTP
+<div class="value http">{{ http_attacks }}</div>
+</div>
+
+<div class="card">
+RDP
+<div class="value rdp">{{ rdp_attacks }}</div>
+</div>
+
+<div class="card">
+Unique IPs
+<div class="value">{{ unique_ips }}</div>
+</div>
+
+</div>
+
+
+<!-- 🚨 ALERT SECTION -->
+<div class="section">
+<h3>🚨 Real-Time Alerts</h3>
+
+{% if alerts and alerts|length > 0 %}
+
+{% for alert in alerts %}
+
+<div class="alert-box
+{% if 'HIGH' in alert %}high
+{% elif 'MEDIUM' in alert %}medium
+{% else %}low
+{% endif %}">
+
+{{ alert }}
+
+</div>
+
+{% endfor %}
+
+{% else %}
+<p>No alerts yet.</p>
+{% endif %}
+
+</div>
+
+
+<!-- TIMELINE -->
+<div class="section">
+<h3>Attack Timeline</h3>
+<div id="timeline"></div>
+</div>
+
+
+<!-- PROTOCOL -->
+<div class="section">
+<h3>Protocol Distribution</h3>
+<div id="protocolChart"></div>
+</div>
+
+
+<!-- TOP IP -->
+<div class="section">
+<h3>Top Attacker IPs</h3>
+<div id="topIPChart"></div>
+</div>
+
+
+<!-- ML METRICS -->
+<div class="section">
+
+<h3>Machine Learning Performance</h3>
+
+<div class="ml-box">
+
+<div class="metrics-grid">
+
+<div class="metric-card">
+<div class="metric-title">Accuracy</div>
+<div class="metric-value">{{ model_accuracy }}%</div>
+</div>
+
+<div class="metric-card">
+<div class="metric-title">Detection Rate (TPR)</div>
+<div class="metric-value">{{ tpr }}%</div>
+</div>
+
+<div class="metric-card">
+<div class="metric-title">False Positive Rate</div>
+<div class="metric-value">{{ fpr }}%</div>
+</div>
+
+</div>
+
+<div class="confusion">
+
+<div class="conf-box tp">TP<br>{{ tp }}</div>
+<div class="conf-box fp">FP<br>{{ fp }}</div>
+<div class="conf-box fn">FN<br>{{ fn }}</div>
+<div class="conf-box tn">TN<br>{{ tn }}</div>
+
+</div>
+
+</div>
+
+</div>
+
+
+<!-- ATTACK LOGS -->
+<div class="section">
+
+<h3>Recent Attack Logs</h3>
+
+{% if full_logs and full_logs|length > 0 %}
+
+<div class="table-container">
+
+<table>
+
+<thead>
+<tr>
+{% for col in full_logs[0].keys() %}
+<th>{{ col }}</th>
+{% endfor %}
+</tr>
+</thead>
+
+<tbody>
+{% for row in full_logs %}
+<tr>
+{% for value in row.values() %}
+<td>{{ value }}</td>
+{% endfor %}
+</tr>
+{% endfor %}
+</tbody>
+
+</table>
+
+</div>
+
+{% else %}
+<p>No logs yet.</p>
+{% endif %}
+
+</div>
+
+
+<script>
+
+// TIMELINE
+{% if timeline_chart %}
+var timelineGraph = {{ timeline_chart | safe }};
+Plotly.newPlot("timeline", timelineGraph.data, timelineGraph.layout);
+{% endif %}
+
+// PROTOCOL
+{% if protocol_chart %}
+var protocolGraph = {{ protocol_chart | safe }};
+Plotly.newPlot("protocolChart", protocolGraph.data, protocolGraph.layout);
+{% endif %}
+
+// TOP IP
+{% if top_ips %}
+var labels = {{ top_ips.keys() | list | safe }};
+var values = {{ top_ips.values() | list | safe }};
+
+var ipData = [{
+    x: labels,
+    y: values,
+    type: "bar"
+}];
+
+Plotly.newPlot("topIPChart", ipData);
+{% endif %}
+
+</script>
+
+</body>
+</html>
